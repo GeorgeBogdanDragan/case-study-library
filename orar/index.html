@@ -81,7 +81,7 @@ dialog form{padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:12px}dia
   <details><summary style="cursor:pointer;font-weight:700">Import / export (JSON)</summary>
   <p class="muted">Lipești aici un orar în format JSON (de exemplu, unul pregătit de Claude din PDF-uri), apoi apeși Importă și Salvează pe telefon. Ce lipsește din JSON (de exemplu doar examenele) rămâne neschimbat.</p>
   <textarea id="json"></textarea>
-  <div class="row" style="margin-top:8px"><button id="imp">Importă (înlocuiește orarul)</button><button id="exp">Arată orarul curent</button></div></details>
+  <div class="row" style="margin-top:8px"><label class="p" style="cursor:pointer;padding:9px 14px;border-radius:10px">📂 Alege fișierul JSON<input type="file" id="impFile" accept=".json,application/json" hidden></label><button id="imp">Importă (înlocuiește orarul)</button><button id="exp">Arată orarul curent</button></div></details>
 </section>
 </main>
 <dialog id="dlg"><form method="dialog" id="f">
@@ -156,6 +156,7 @@ $('#g').addEventListener('submit',ev=>{if(ev.submitter&&ev.submitter.value!=='ok
   D.specials=editingSp?D.specials.map(y=>y.id===x.id?x:y):[...D.specials,x];dirty=true;render();status('Modificări nesalvate. Apasă Salvează pe telefon.','');});
 $('#gDel').onclick=()=>{if(!editingSp||!confirm('Ștergi „'+editingSp.title+'”?'))return;D.specials=D.specials.filter(y=>y.id!==editingSp.id);$('#dlg2').close();dirty=true;render();};
 $('#spAdd').onclick=()=>openSp(null);
+$('#impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#json').value=await f.text();$('#imp').click();e.target.value='';};
 $('#xAct').onchange=()=>{$('#xMove').hidden=$('#xAct').value!=='move';const e=D.events.find(x=>x.id===$('#xEv').value);if(e){$('#xS').value=hm(e.startMinutes);$('#xE').value=hm(e.endMinutes);$('#xRoom').value=e.room;}};
 $('#xAdd').onclick=()=>{const id=$('#xEv').value,d=$('#xDate').value;if(!id||!d){alert('Alege ora și data.');return;}const e=D.events.find(x=>x.id===id);
   if(new Date(d+'T12:00').getDay()!==(e.weekday%7)&&!confirm('Data aleasă nu e '+DAYS[e.weekday]+'. Continui?'))return;
