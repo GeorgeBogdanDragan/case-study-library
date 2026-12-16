@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+
+// La GitHub, cheia și numărul versiunii vin din secrete și din numărul build-ului.
+// În Android Studio pe laptop, aplicația se semnează ca înainte cu cheia de depanare.
+def ks = System.getenv('CSL_KEYSTORE')
+android {
+    namespace 'ro.ugal.casestudy'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ro.ugal.casestudy'
+        minSdk 26
+        targetSdk 34
+        versionCode((System.getenv('CSL_VERSION_CODE') ?: '1') as int)
+        versionName(System.getenv('CSL_VERSION_NAME') ?: '1.0')
+    }
+    signingConfigs {
+        if (ks) {
+            ci {
+                storeFile file(ks)
+                storePassword System.getenv('CSL_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('CSL_KEY_ALIAS')
+                keyPassword System.getenv('CSL_KEY_PASSWORD') ?: System.getenv('CSL_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ks ? signingConfigs.ci : signingConfigs.debug
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

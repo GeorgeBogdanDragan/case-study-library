@@ -1,0 +1,15 @@
+Case Study Library – aplicația pentru tabletă
+
+1. Deschide folderul CaseStudyLibrary în Android Studio (File > Open).
+2. Așteaptă sincronizarea Gradle.
+3. Build > Generate App Bundles or APKs > Generate APKs.
+4. APK-ul apare în app/build/outputs/apk/debug/app-debug.apk
+   sau instalează direct pe tabletă cu Run ▶ (tableta conectată prin cablu, cu depanarea USB pornită).
+
+Actualizări: aplicația verifică la pornire adresa din app/src/main/res/values/strings.xml (update_url).
+Când tableta are internet și există o versiune nouă, o descarcă singură. Fără internet, merge cu ultima versiune.
+
+Actualizarea aplicației (APK)
+La fiecare modificare în folderul android/ din GitHub, GitHub construiește singur APK-ul și îl publică
+(Releases, app-N). Tableta verifică la pornire și îți propune „Instalează”; cazurile și arhiva rămân.
+Semnarea folosește secretele CSL_KEYSTORE_B64, CSL_KEYSTORE_PASSWORD și CSL_KEY_ALIAS din GitHub.

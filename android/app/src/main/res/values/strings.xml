@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Adresa de unde aplicația își ia actualizările (GitHub Pages). Gol = fără actualizări online. -->
+    <string name="update_url">https://georgebogdandragan.github.io/case-study-library/</string>
+    <!-- De aici află aplicația dacă există un APK nou (GitHub Releases). -->
+    <string name="app_update_url">https://github.com/GeorgeBogdanDragan/case-study-library/releases/latest/download/app.json</string>
+</resources>
