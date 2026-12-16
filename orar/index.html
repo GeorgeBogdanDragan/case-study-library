@@ -58,9 +58,28 @@ dialog form{padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:12px}dia
   <p class="muted" style="margin:6px 0 12px">Atinge o oră ca s-o modifici. Modificările ajung pe telefon și în widget după ce apeși <b>Salvează pe telefon</b>.</p>
   <div class="days" id="days"></div>
 </section>
+<section class="card" id="spcard" hidden>
+  <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Examene, verificări și alte activități</h2>
+  <button class="p" id="spAdd">+ Adaugă examen / activitate</button></div>
+  <p class="muted" style="margin:6px 0 12px">Activități într-o singură zi: examene și verificări (ca titular sau asistent), colocvii, restanțe, consultații, ședințe. Apar în ziua lor în aplicație și în widget, chiar și după sfârșitul semestrului.</p>
+  <div id="spList"></div>
+</section>
+<section class="card" id="excard" hidden>
+  <h2>Ore anulate sau mutate (doar o dată)</h2>
+  <div class="row">
+    <label style="flex:1 1 240px">Ora<select id="xEv"></select></label>
+    <label>Data orei<input type="date" id="xDate"></label>
+    <label>Ce se întâmplă<select id="xAct"><option value="cancel">Se anulează</option><option value="move">Se mută / altă sală</option></select></label>
+  </div>
+  <div class="row" id="xMove" style="margin-top:8px" hidden>
+    <label>Noua dată<input type="date" id="xNew"></label><label>Începe<input type="time" id="xS"></label><label>Se termină<input type="time" id="xE"></label><label>Sala<input id="xRoom"></label>
+  </div>
+  <div class="row" style="margin-top:8px"><label style="flex:1 1 260px">Observație<input id="xNote" placeholder="ex. recuperare"></label><button id="xAdd">Adaugă</button></div>
+  <div id="xList" style="margin-top:12px"></div>
+</section>
 <section class="card" id="impcard" hidden>
   <details><summary style="cursor:pointer;font-weight:700">Import / export (JSON)</summary>
-  <p class="muted">Lipești aici un orar în format JSON (de exemplu, unul pregătit de Claude din PDF-ul cu orele), apoi apeși Importă și Salvează pe telefon.</p>
+  <p class="muted">Lipești aici un orar în format JSON (de exemplu, unul pregătit de Claude din PDF-uri), apoi apeși Importă și Salvează pe telefon. Ce lipsește din JSON (de exemplu doar examenele) rămâne neschimbat.</p>
   <textarea id="json"></textarea>
   <div class="row" style="margin-top:8px"><button id="imp">Importă (înlocuiește orarul)</button><button id="exp">Arată orarul curent</button></div></details>
 </section>
@@ -80,12 +99,27 @@ dialog form{padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:12px}dia
   <label class="full">Observații<input name="notes"></label>
   <div class="row full" style="justify-content:space-between"><button type="button" class="d" id="del">Șterge</button><span class="row"><button value="cancel" formnovalidate>Renunță</button><button class="p" id="ok" value="ok">Salvează</button></span></div>
 </form></dialog>
+<dialog id="dlg2"><form method="dialog" id="g">
+  <h2 class="full" id="gT">Activitate nouă</h2>
+  <label>Tip<select name="kind"><option value="exam">Examen</option><option value="verification">Verificare</option><option value="colloquium">Colocviu</option><option value="reexam">Restanță / reexaminare</option><option value="consultation">Consultații</option><option value="meeting">Ședință</option><option value="other">Altă activitate</option></select></label>
+  <label>Rol<select name="role"><option value="titular">Titular</option><option value="assistant">Asistent</option><option value="none">—</option></select></label>
+  <label class="full">Disciplina / titlul<input name="title" required></label>
+  <label>Data<input type="date" name="date" required></label>
+  <label>Sala<input name="room"></label>
+  <label>Începe<input type="time" name="start" required></label>
+  <label>Se termină<input type="time" name="end" required></label>
+  <label>Specializarea<input name="specialization"></label>
+  <label>Anul<input name="studyYear"></label>
+  <label>Notificare<select name="notificationMinutes"><option value="10">10 minute</option><option value="5">5 minute</option><option value="0">Oprită</option></select></label>
+  <label>Observații<input name="notes"></label>
+  <div class="row full" style="justify-content:space-between"><button type="button" class="d" id="gDel">Șterge</button><span class="row"><button value="cancel" formnovalidate>Renunță</button><button class="p" value="ok">Salvează</button></span></div>
+</form></dialog>
 <script>
 (function(){
 const SB={url:'https://tcecucvltfjdxhujktoe.supabase.co',key:'sb_publishable_x5W6k3dpGs-pOVTniKk0cQ_D9ahCknI'};
-const $=s=>document.querySelector(s),DAYS=['','Luni','Marți','Miercuri','Joi','Vineri','Sâmbătă','Duminică'],TYPES={course:'Curs',seminar:'Seminar',laboratory:'Laborator',other:'Altele'},PAT={every:'',odd:'impare',even:'pare'};
+const $=s=>document.querySelector(s),DAYS=['','Luni','Marți','Miercuri','Joi','Vineri','Sâmbătă','Duminică'],TYPES={course:'Curs',seminar:'Seminar',laboratory:'Laborator',other:'Altele'},PAT={every:'',odd:'impare',even:'pare'},KINDS={exam:'Examen',verification:'Verificare',colloquium:'Colocviu',reexam:'Restanță',consultation:'Consultații',meeting:'Ședință',other:'Activitate'},ROLES={titular:'titular',assistant:'asistent',none:''};
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-let D=null,editing=null,dirty=false;
+let D=null,editing=null,editingSp=null,dirty=false;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const mins=t=>{const[a,b]=t.split(':').map(Number);return a*60+b;};
@@ -94,21 +128,40 @@ const toIso=d=>d?d+'T00:00:00.000':null;
 function status(t,cls){const e=$('#status');e.textContent=t;e.className='st '+(cls||'');}
 function uid(){return (crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));}
 async function rpc(fn,body){const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error(r.status+' '+(await r.text()).slice(0,160));return r.json();}
-function defaults(){const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()-((n.getDay()+6)%7)),e=new Date(m.getTime()+(16*7-1)*864e5),f=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return {version:1,events:[],semester:{startDate:toIso(f(m)),endDate:toIso(f(e)),weekOneIsOdd:true,defaultNotificationMinutes:10,holidayPeriods:[]}};}
+function defaults(){const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()-((n.getDay()+6)%7)),e=new Date(m.getTime()+(16*7-1)*864e5),f=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return {version:1,events:[],specials:[],exceptions:[],semester:{startDate:toIso(f(m)),endDate:toIso(f(e)),weekOneIsOdd:true,defaultNotificationMinutes:10,holidayPeriods:[]}};}
 async function load(){const k=$('#key').value.trim();if(k.length<16){status('Cheia trebuie să aibă cel puțin 16 caractere.','bad');return;}
   store.set('ms-key',k);status('Se încarcă…');
-  try{const r=await rpc('ms_get',{k});D=r&&r.data?r.data:defaults();D.events=D.events||[];D.semester=D.semester||defaults().semester;D.semester.holidayPeriods=D.semester.holidayPeriods||[];
+  try{const r=await rpc('ms_get',{k});D=r&&r.data?r.data:defaults();D.events=D.events||[];D.semester=D.semester||defaults().semester;D.semester.holidayPeriods=D.semester.holidayPeriods||[];D.specials=D.specials||[];D.exceptions=D.exceptions||[];
     status(r&&r.data?'Orar încărcat: '+D.events.length+' activități · salvat ultima dată '+new Date(r.updated_at).toLocaleString('ro-RO'):'Cheie nouă: încă nu există un orar salvat. Adaugă orele și apasă Salvează.','ok');dirty=false;render();}
   catch(e){status('Nu pot încărca orarul: '+e.message,'bad');}}
 async function save(){const k=$('#key').value.trim();readSem();$('#save').disabled=true;status('Se salvează…');
   try{const t=await rpc('ms_put',{k,d:D});dirty=false;status('Salvat la '+new Date(t).toLocaleString('ro-RO')+'. Telefonul îl preia la deschiderea aplicației sau în cel mult o oră.','ok');}
   catch(e){status('Nu s-a putut salva: '+e.message,'bad');}finally{$('#save').disabled=false;}}
 function readSem(){const s=D.semester;s.startDate=toIso($('#sStart').value)||s.startDate;s.endDate=toIso($('#sEnd').value)||s.endDate;s.weekOneIsOdd=$('#sOdd').value==='1';s.defaultNotificationMinutes=+$('#sNot').value;}
-function render(){['#semcard','#evcard','#impcard'].forEach(s=>$(s).hidden=false);const s=D.semester;
+function render(){['#semcard','#evcard','#spcard','#excard','#impcard'].forEach(s=>$(s).hidden=false);const s=D.semester;
   $('#sStart').value=dOnly(s.startDate);$('#sEnd').value=dOnly(s.endDate);$('#sOdd').value=s.weekOneIsOdd?'1':'0';$('#sNot').value=String(s.defaultNotificationMinutes===5?5:10);
   $('#hols').innerHTML=s.holidayPeriods.length?s.holidayPeriods.map((h,i)=>`<div class="hol">🏖 <b>${esc(h.name)}</b><span class="muted">${dOnly(h.startDate)} → ${dOnly(h.endDate)}</span><button data-hdel="${i}" class="d">Șterge</button></div>`).join(''):'<p class="muted" style="margin:0">Nicio perioadă liberă.</p>';
   const by={};D.events.forEach(e=>(by[e.weekday]=by[e.weekday]||[]).push(e));
-  $('#days').innerHTML=[1,2,3,4,5,6,7].filter(d=>d<=5||by[d]).map(d=>`<div class="day"><h3>${DAYS[d]}</h3>${(by[d]||[]).sort((a,b)=>a.startMinutes-b.startMinutes).map(e=>`<div class="ev" data-id="${esc(e.id)}"><span class="tag">${TYPES[e.activityType]||''}</span>${PAT[e.weekPattern]?`<span class="tag">${PAT[e.weekPattern]}</span>`:''}<b>${hm(e.startMinutes)}–${hm(e.endMinutes)} · ${esc(e.subject)}</b><small>${esc([e.room,[e.specialization,e.studyYear].filter(Boolean).join(' ')].filter(Boolean).join(' · '))}</small></div>`).join('')||'<p class="muted">—</p>'}</div>`).join('');}
+  $('#days').innerHTML=[1,2,3,4,5,6,7].filter(d=>d<=5||by[d]).map(d=>`<div class="day"><h3>${DAYS[d]}</h3>${(by[d]||[]).sort((a,b)=>a.startMinutes-b.startMinutes).map(e=>`<div class="ev" data-id="${esc(e.id)}"><span class="tag">${TYPES[e.activityType]||''}</span>${PAT[e.weekPattern]?`<span class="tag">${PAT[e.weekPattern]}</span>`:''}<b>${hm(e.startMinutes)}–${hm(e.endMinutes)} · ${esc(e.subject)}</b><small>${esc([e.room,[e.specialization,e.studyYear].filter(Boolean).join(' ')].filter(Boolean).join(' · '))}</small></div>`).join('')||'<p class="muted">—</p>'}</div>`).join('');
+  const sp=[...D.specials].sort((a,b)=>(a.date+hm(a.startMinutes)).localeCompare(b.date+hm(b.startMinutes)));
+  $('#spList').innerHTML=sp.length?sp.map(x=>`<div class="ev" data-sp="${esc(x.id)}" style="border-left-color:${['exam','verification','colloquium','reexam'].includes(x.kind)?'#b4261a':'var(--acc)'}"><span class="tag">${KINDS[x.kind]||''}${ROLES[x.role]?' · '+ROLES[x.role]:''}</span><b>${esc(new Date(x.date+'T12:00').toLocaleDateString('ro-RO',{weekday:'short',day:'numeric',month:'short'}))} · ${hm(x.startMinutes)}–${hm(x.endMinutes)} · ${esc(x.title)}</b><small>${esc([x.room,[x.specialization,x.studyYear].filter(Boolean).join(' '),x.notes].filter(Boolean).join(' · '))}</small></div>`).join(''):'<p class="muted" style="margin:0">Nicio activitate adăugată.</p>';
+  $('#xEv').innerHTML=D.events.map(e=>`<option value="${esc(e.id)}">${DAYS[e.weekday]} ${hm(e.startMinutes)} · ${esc(e.subject)}</option>`).join('');
+  const byId=Object.fromEntries(D.events.map(e=>[e.id,e]));
+  $('#xList').innerHTML=D.exceptions.length?D.exceptions.map((x,i)=>{const e=byId[x.eventId];return `<div class="hol">${x.cancelled?'✕':'↷'} <b>${esc(e?e.subject:'(oră ștearsă)')}</b><span class="muted">${x.date}${x.cancelled?' · anulată':' → '+(x.newDate||x.date)+' '+(x.newStartMinutes!=null?hm(x.newStartMinutes):'')+(x.newRoom?' · '+esc(x.newRoom):'')}${x.note?' · '+esc(x.note):''}</span><button data-xdel="${i}" class="d">Șterge</button></div>`;}).join(''):'<p class="muted" style="margin:0">Nicio modificare punctuală.</p>';}
+function openSp(x){editingSp=x;const g=$('#g');$('#gT').textContent=x?'Modifică activitatea':'Activitate nouă';$('#gDel').hidden=!x;const v=x||{kind:'exam',role:'titular',title:'',date:'',startMinutes:540,endMinutes:660,room:'',specialization:'',studyYear:'',notes:'',notificationMinutes:10};
+  g.kind.value=v.kind;g.role.value=v.role||'none';g.title.value=v.title;g.date.value=v.date;g.start.value=hm(v.startMinutes);g.end.value=hm(v.endMinutes);g.room.value=v.room||'';g.specialization.value=v.specialization||'';g.studyYear.value=v.studyYear||'';g.notes.value=v.notes||'';g.notificationMinutes.value=String(v.notificationMinutes===5?5:(v.notificationMinutes===0?0:10));$('#dlg2').showModal();}
+$('#g').addEventListener('submit',ev=>{if(ev.submitter&&ev.submitter.value!=='ok')return;const g=$('#g'),s=mins(g.start.value),en=mins(g.end.value);if(en<=s){ev.preventDefault();alert('Ora de sfârșit trebuie să fie după ora de început.');return;}
+  const ev2=['exam','verification','colloquium','reexam'].includes(g.kind.value);
+  const x={id:editingSp?editingSp.id:uid(),date:g.date.value,startMinutes:s,endMinutes:en,title:g.title.value.trim(),kind:g.kind.value,role:ev2?(g.role.value==='none'?'titular':g.role.value):'none',specialization:g.specialization.value.trim(),studyYear:g.studyYear.value.trim(),room:g.room.value.trim(),notes:g.notes.value.trim(),notificationMinutes:+g.notificationMinutes.value};
+  D.specials=editingSp?D.specials.map(y=>y.id===x.id?x:y):[...D.specials,x];dirty=true;render();status('Modificări nesalvate. Apasă Salvează pe telefon.','');});
+$('#gDel').onclick=()=>{if(!editingSp||!confirm('Ștergi „'+editingSp.title+'”?'))return;D.specials=D.specials.filter(y=>y.id!==editingSp.id);$('#dlg2').close();dirty=true;render();};
+$('#spAdd').onclick=()=>openSp(null);
+$('#xAct').onchange=()=>{$('#xMove').hidden=$('#xAct').value!=='move';const e=D.events.find(x=>x.id===$('#xEv').value);if(e){$('#xS').value=hm(e.startMinutes);$('#xE').value=hm(e.endMinutes);$('#xRoom').value=e.room;}};
+$('#xAdd').onclick=()=>{const id=$('#xEv').value,d=$('#xDate').value;if(!id||!d){alert('Alege ora și data.');return;}const e=D.events.find(x=>x.id===id);
+  if(new Date(d+'T12:00').getDay()!==(e.weekday%7)&&!confirm('Data aleasă nu e '+DAYS[e.weekday]+'. Continui?'))return;
+  const mv=$('#xAct').value==='move',x={id:uid(),eventId:id,date:d,cancelled:!mv,note:$('#xNote').value.trim()};
+  if(mv){const nd=$('#xNew').value;if(nd&&nd!==d)x.newDate=nd;x.newStartMinutes=mins($('#xS').value||hm(e.startMinutes));x.newEndMinutes=mins($('#xE').value||hm(e.endMinutes));x.newRoom=$('#xRoom').value.trim();}
+  D.exceptions=[...D.exceptions.filter(y=>!(y.eventId===id&&y.date===d)),x];$('#xNote').value='';dirty=true;render();status('Modificări nesalvate. Apasă Salvează pe telefon.','');};
 function openEv(e){editing=e;const f=$('#f');$('#fT').textContent=e?'Modifică ora':'Oră nouă';$('#del').hidden=!e;const v=e||{subject:'',specialization:'',studyYear:'',activityType:'course',weekday:1,startMinutes:480,endMinutes:600,room:'',weekPattern:'every',notes:'',notificationMinutes:D.semester.defaultNotificationMinutes||10};
   f.subject.value=v.subject;f.specialization.value=v.specialization;f.studyYear.value=v.studyYear;f.activityType.value=v.activityType;f.weekday.value=v.weekday;f.start.value=hm(v.startMinutes);f.end.value=hm(v.endMinutes);f.room.value=v.room;f.weekPattern.value=v.weekPattern;f.notes.value=v.notes||'';f.notificationMinutes.value=String(v.notificationEnabled===false?0:(v.notificationMinutes===5?5:(v.notificationMinutes===0?0:10)));$('#dlg').showModal();}
 $('#f').addEventListener('submit',ev=>{if(ev.submitter&&ev.submitter.value!=='ok')return;const f=$('#f'),s=mins(f.start.value),en=mins(f.end.value);
@@ -118,12 +171,12 @@ $('#f').addEventListener('submit',ev=>{if(ev.submitter&&ev.submitter.value!=='ok
   if(clash&&!confirm('Se suprapune cu „'+clash.subject+'” ('+hm(clash.startMinutes)+'–'+hm(clash.endMinutes)+'). Salvezi oricum?')){ev.preventDefault();return;}
   D.events=editing?D.events.map(x=>x.id===e.id?e:x):[...D.events,e];dirty=true;render();status('Modificări nesalvate. Apasă Salvează pe telefon.','');});
 $('#del').onclick=()=>{if(!editing||!confirm('Ștergi „'+editing.subject+'”?'))return;D.events=D.events.filter(x=>x.id!==editing.id);$('#dlg').close();dirty=true;render();status('Modificări nesalvate. Apasă Salvează pe telefon.','');};
-document.addEventListener('click',ev=>{const t=ev.target.closest('[data-id],[data-hdel]');if(!t)return;if(t.dataset.id)openEv(D.events.find(x=>x.id===t.dataset.id));else{D.semester.holidayPeriods.splice(+t.dataset.hdel,1);dirty=true;render();}});
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-id],[data-hdel],[data-sp],[data-xdel]');if(!t)return;if(t.dataset.sp){openSp(D.specials.find(x=>x.id===t.dataset.sp));return;}if(t.dataset.xdel!=null){D.exceptions.splice(+t.dataset.xdel,1);dirty=true;render();return;}if(t.dataset.id)openEv(D.events.find(x=>x.id===t.dataset.id));else{D.semester.holidayPeriods.splice(+t.dataset.hdel,1);dirty=true;render();}});
 $('#hAdd').onclick=()=>{const n=$('#hName').value.trim()||'Zi liberă',a=$('#hFrom').value,b=$('#hTo').value||a;if(!a)return;readSem();D.semester.holidayPeriods.push({id:uid(),name:n,startDate:toIso(a),endDate:toIso(b)});$('#hName').value='';$('#hFrom').value='';$('#hTo').value='';dirty=true;render();};
 ['#sStart','#sEnd','#sOdd','#sNot'].forEach(s=>$(s).addEventListener('change',()=>{readSem();dirty=true;}));
 $('#add').onclick=()=>openEv(null);$('#save').onclick=save;$('#load').onclick=load;
 $('#gen').onclick=()=>{const A='abcdefghjkmnpqrstuvwxyz23456789',r=new Uint32Array(20);crypto.getRandomValues(r);let s='';r.forEach((v,i)=>{s+=A[v%A.length];if(i%5===4&&i<19)s+='-';});$('#key').value=s;status('Cheie nouă generată. Noteaz-o, apoi apasă Încarcă orarul.','ok');};
-$('#imp').onclick=()=>{try{const j=JSON.parse($('#json').value);const d=j.events?j:{events:j};if(!Array.isArray(d.events))throw 0;D.events=d.events.map(e=>Object.assign({id:uid(),specialization:'',studyYear:'',activityType:'course',room:'',weekPattern:'every',notes:'',notificationEnabled:true,notificationMinutes:10},e));if(d.semester)D.semester=Object.assign(D.semester,d.semester);D.semester.holidayPeriods=D.semester.holidayPeriods||[];dirty=true;render();status('Importat: '+D.events.length+' activități. Verifică și apasă Salvează pe telefon.','ok');}catch(e){status('Textul nu e un orar JSON valid.','bad');}};
+$('#imp').onclick=()=>{try{const j=JSON.parse($('#json').value);const d=j.events||j.specials?j:{events:j};if(d.events&&!Array.isArray(d.events))throw 0;if(d.events)D.events=d.events.map(e=>Object.assign({id:uid(),specialization:'',studyYear:'',activityType:'course',room:'',weekPattern:'every',notes:'',notificationEnabled:true,notificationMinutes:10},e));if(d.semester)D.semester=Object.assign(D.semester,d.semester);if(d.specials)D.specials=d.specials.map(x=>Object.assign({id:uid(),kind:'exam',role:'titular',room:'',specialization:'',studyYear:'',notes:'',notificationMinutes:10},x));if(d.exceptions)D.exceptions=d.exceptions;D.semester.holidayPeriods=D.semester.holidayPeriods||[];dirty=true;render();status('Importat: '+D.events.length+' ore săptămânale și '+D.specials.length+' activități. Verifică și apasă Salvează pe telefon.','ok');}catch(e){status('Textul nu e un orar JSON valid.','bad');}};
 $('#exp').onclick=()=>{readSem();$('#json').value=JSON.stringify(D,null,1);};
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 window.msImport=json=>{$('#json').value=typeof json==='string'?json:JSON.stringify(json);$('#imp').click();};
