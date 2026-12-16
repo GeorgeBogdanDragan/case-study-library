@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MySchedule · Orarul meu</title>
+<style>
+:root{color-scheme:light dark;--acc:#7C4DFF;--acc2:#9B7BFF;--bg:#f6f4fb;--card:#fff;--ink:#1d1730;--mut:#6b6480;--line:#e3def0;--bad:#c62828;--ok:#2e7d32}
+@media (prefers-color-scheme:dark){:root{--bg:#141021;--card:#1e1830;--ink:#eee9fb;--mut:#a99fc4;--line:#342a4f;--acc:#9B7BFF}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:var(--acc);color:#fff;padding:18px clamp(14px,4vw,40px);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header b{font:800 22px system-ui}.ms{width:38px;height:38px;border-radius:10px;background:#fff;color:#7C4DFF;display:flex;align-items:center;justify-content:center;font-weight:900}
+main{max-width:1150px;margin:0 auto;padding:18px clamp(12px,3vw,32px) 80px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+h2{margin:0 0 10px;font-size:18px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut);font-weight:600}
+input,select,textarea{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-width:0}
+textarea{width:100%;min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+button{font:inherit;font-weight:700;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:9px 14px;cursor:pointer}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}button.d{color:var(--bad)}button:disabled{opacity:.5;cursor:default}
+.muted{color:var(--mut)}.st{font-weight:700}.st.ok{color:var(--ok)}.st.bad{color:var(--bad)}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px}
+.day h3{margin:0 0 8px;font-size:15px}.ev{border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:12px;padding:8px 10px;margin-bottom:8px;cursor:pointer}
+.ev:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}.ev b{display:block}.ev small{color:var(--mut);display:block}
+.tag{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:1px 6px;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc);margin-right:4px}
+dialog{border:none;border-radius:18px;padding:0;background:var(--card);color:var(--ink);max-width:640px;width:94vw}
+dialog form{padding:18px;display:grid;grid-template-columns:1fr 1fr;gap:12px}dialog .full{grid-column:1/-1}
+.hol{display:flex;gap:8px;align-items:center;margin:4px 0}
+.keybox{font:700 16px ui-monospace,Consolas,monospace;letter-spacing:.05em}
+</style>
+</head>
+<body>
+<header><div class="ms">MS</div><b>MySchedule · orarul meu</b><span id="who" class="muted" style="color:#e9e2ff"></span></header>
+<main>
+<section class="card" id="keycard">
+  <h2>Cheia de sincronizare</h2>
+  <p class="muted" style="margin:0 0 10px">Aceeași cheie o scrii o singură dată în aplicație, la Setări → Sincronizare cu laptopul. Cine are cheia poate vedea și modifica orarul, deci n-o da altcuiva.</p>
+  <div class="row"><label style="flex:1 1 280px">Cheie<input id="key" class="keybox" autocomplete="off" spellcheck="false"></label>
+  <button class="p" id="load">Încarcă orarul</button><button id="gen">Generează o cheie nouă</button></div>
+  <p id="status" class="st" style="margin:10px 0 0"></p>
+</section>
+<section class="card" id="semcard" hidden>
+  <h2>Semestru</h2>
+  <div class="row">
+    <label>Prima zi de curs<input type="date" id="sStart"></label>
+    <label>Ultima zi<input type="date" id="sEnd"></label>
+    <label>Săptămâna 1 este<select id="sOdd"><option value="1">Impară</option><option value="0">Pară</option></select></label>
+    <label>Notificare implicită<select id="sNot"><option value="10">10 minute</option><option value="5">5 minute</option></select></label>
+  </div>
+  <h3 style="margin:16px 0 6px;font-size:15px">Zile libere și vacanțe</h3>
+  <div id="hols"></div>
+  <div class="row" style="margin-top:6px"><label>Denumire<input id="hName" placeholder="Vacanța de iarnă"></label><label>De la<input type="date" id="hFrom"></label><label>Până la<input type="date" id="hTo"></label><button id="hAdd">Adaugă</button></div>
+</section>
+<section class="card" id="evcard" hidden>
+  <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">Orarul săptămânal</h2>
+  <div class="row"><button class="p" id="add">+ Adaugă oră</button><button class="p" id="save">Salvează pe telefon</button></div></div>
+  <p class="muted" style="margin:6px 0 12px">Atinge o oră ca s-o modifici. Modificările ajung pe telefon și în widget după ce apeși <b>Salvează pe telefon</b>.</p>
+  <div class="days" id="days"></div>
+</section>
+<section class="card" id="impcard" hidden>
+  <details><summary style="cursor:pointer;font-weight:700">Import / export (JSON)</summary>
+  <p class="muted">Lipești aici un orar în format JSON (de exemplu, unul pregătit de Claude din PDF-ul cu orele), apoi apeși Importă și Salvează pe telefon.</p>
+  <textarea id="json"></textarea>
+  <div class="row" style="margin-top:8px"><button id="imp">Importă (înlocuiește orarul)</button><button id="exp">Arată orarul curent</button></div></details>
+</section>
+</main>
+<dialog id="dlg"><form method="dialog" id="f">
+  <h2 class="full" id="fT">Oră nouă</h2>
+  <label class="full">Disciplina<input name="subject" required></label>
+  <label>Specializarea<input name="specialization"></label>
+  <label>Anul<input name="studyYear"></label>
+  <label>Tip<select name="activityType"><option value="course">Curs</option><option value="seminar">Seminar</option><option value="laboratory">Laborator</option><option value="other">Altele</option></select></label>
+  <label>Ziua<select name="weekday"><option value="1">Luni</option><option value="2">Marți</option><option value="3">Miercuri</option><option value="4">Joi</option><option value="5">Vineri</option><option value="6">Sâmbătă</option><option value="7">Duminică</option></select></label>
+  <label>Începe<input type="time" name="start" required></label>
+  <label>Se termină<input type="time" name="end" required></label>
+  <label>Sala<input name="room"></label>
+  <label>Săptămâni<select name="weekPattern"><option value="every">Toate</option><option value="odd">Impare</option><option value="even">Pare</option></select></label>
+  <label>Notificare<select name="notificationMinutes"><option value="10">10 minute</option><option value="5">5 minute</option><option value="0">Oprită</option></select></label>
+  <label class="full">Observații<input name="notes"></label>
+  <div class="row full" style="justify-content:space-between"><button type="button" class="d" id="del">Șterge</button><span class="row"><button value="cancel" formnovalidate>Renunță</button><button class="p" id="ok" value="ok">Salvează</button></span></div>
+</form></dialog>
+<script>
+(function(){
+const SB={url:'https://tcecucvltfjdxhujktoe.supabase.co',key:'sb_publishable_x5W6k3dpGs-pOVTniKk0cQ_D9ahCknI'};
+const $=s=>document.querySelector(s),DAYS=['','Luni','Marți','Miercuri','Joi','Vineri','Sâmbătă','Duminică'],TYPES={course:'Curs',seminar:'Seminar',laboratory:'Laborator',other:'Altele'},PAT={every:'',odd:'impare',even:'pare'};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let D=null,editing=null,dirty=false;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const mins=t=>{const[a,b]=t.split(':').map(Number);return a*60+b;};
+const dOnly=iso=>(iso||'').slice(0,10);
+const toIso=d=>d?d+'T00:00:00.000':null;
+function status(t,cls){const e=$('#status');e.textContent=t;e.className='st '+(cls||'');}
+function uid(){return (crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));}
+async function rpc(fn,body){const r=await fetch(SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB.key,Authorization:'Bearer '+SB.key,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error(r.status+' '+(await r.text()).slice(0,160));return r.json();}
+function defaults(){const n=new Date(),m=new Date(n.getFullYear(),n.getMonth(),n.getDate()-((n.getDay()+6)%7)),e=new Date(m.getTime()+(16*7-1)*864e5),f=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return {version:1,events:[],semester:{startDate:toIso(f(m)),endDate:toIso(f(e)),weekOneIsOdd:true,defaultNotificationMinutes:10,holidayPeriods:[]}};}
+async function load(){const k=$('#key').value.trim();if(k.length<16){status('Cheia trebuie să aibă cel puțin 16 caractere.','bad');return;}
+  store.set('ms-key',k);status('Se încarcă…');
+  try{const r=await rpc('ms_get',{k});D=r&&r.data?r.data:defaults();D.events=D.events||[];D.semester=D.semester||defaults().semester;D.semester.holidayPeriods=D.semester.holidayPeriods||[];
+    status(r&&r.data?'Orar încărcat: '+D.events.length+' activități · salvat ultima dată '+new Date(r.updated_at).toLocaleString('ro-RO'):'Cheie nouă: încă nu există un orar salvat. Adaugă orele și apasă Salvează.','ok');dirty=false;render();}
+  catch(e){status('Nu pot încărca orarul: '+e.message,'bad');}}
+async function save(){const k=$('#key').value.trim();readSem();$('#save').disabled=true;status('Se salvează…');
+  try{const t=await rpc('ms_put',{k,d:D});dirty=false;status('Salvat la '+new Date(t).toLocaleString('ro-RO')+'. Telefonul îl preia la deschiderea aplicației sau în cel mult o oră.','ok');}
+  catch(e){status('Nu s-a putut salva: '+e.message,'bad');}finally{$('#save').disabled=false;}}
+function readSem(){const s=D.semester;s.startDate=toIso($('#sStart').value)||s.startDate;s.endDate=toIso($('#sEnd').value)||s.endDate;s.weekOneIsOdd=$('#sOdd').value==='1';s.defaultNotificationMinutes=+$('#sNot').value;}
+function render(){['#semcard','#evcard','#impcard'].forEach(s=>$(s).hidden=false);const s=D.semester;
+  $('#sStart').value=dOnly(s.startDate);$('#sEnd').value=dOnly(s.endDate);$('#sOdd').value=s.weekOneIsOdd?'1':'0';$('#sNot').value=String(s.defaultNotificationMinutes===5?5:10);
+  $('#hols').innerHTML=s.holidayPeriods.length?s.holidayPeriods.map((h,i)=>`<div class="hol">🏖 <b>${esc(h.name)}</b><span class="muted">${dOnly(h.startDate)} → ${dOnly(h.endDate)}</span><button data-hdel="${i}" class="d">Șterge</button></div>`).join(''):'<p class="muted" style="margin:0">Nicio perioadă liberă.</p>';
+  const by={};D.events.forEach(e=>(by[e.weekday]=by[e.weekday]||[]).push(e));
+  $('#days').innerHTML=[1,2,3,4,5,6,7].filter(d=>d<=5||by[d]).map(d=>`<div class="day"><h3>${DAYS[d]}</h3>${(by[d]||[]).sort((a,b)=>a.startMinutes-b.startMinutes).map(e=>`<div class="ev" data-id="${esc(e.id)}"><span class="tag">${TYPES[e.activityType]||''}</span>${PAT[e.weekPattern]?`<span class="tag">${PAT[e.weekPattern]}</span>`:''}<b>${hm(e.startMinutes)}–${hm(e.endMinutes)} · ${esc(e.subject)}</b><small>${esc([e.room,[e.specialization,e.studyYear].filter(Boolean).join(' ')].filter(Boolean).join(' · '))}</small></div>`).join('')||'<p class="muted">—</p>'}</div>`).join('');}
+function openEv(e){editing=e;const f=$('#f');$('#fT').textContent=e?'Modifică ora':'Oră nouă';$('#del').hidden=!e;const v=e||{subject:'',specialization:'',studyYear:'',activityType:'course',weekday:1,startMinutes:480,endMinutes:600,room:'',weekPattern:'every',notes:'',notificationMinutes:D.semester.defaultNotificationMinutes||10};
+  f.subject.value=v.subject;f.specialization.value=v.specialization;f.studyYear.value=v.studyYear;f.activityType.value=v.activityType;f.weekday.value=v.weekday;f.start.value=hm(v.startMinutes);f.end.value=hm(v.endMinutes);f.room.value=v.room;f.weekPattern.value=v.weekPattern;f.notes.value=v.notes||'';f.notificationMinutes.value=String(v.notificationEnabled===false?0:(v.notificationMinutes===5?5:(v.notificationMinutes===0?0:10)));$('#dlg').showModal();}
+$('#f').addEventListener('submit',ev=>{if(ev.submitter&&ev.submitter.value!=='ok')return;const f=$('#f'),s=mins(f.start.value),en=mins(f.end.value);
+  if(en<=s){ev.preventDefault();alert('Ora de sfârșit trebuie să fie după ora de început.');return;}
+  const n=+f.notificationMinutes.value,e={id:editing?editing.id:uid(),subject:f.subject.value.trim(),specialization:f.specialization.value.trim(),studyYear:f.studyYear.value.trim(),activityType:f.activityType.value,weekday:+f.weekday.value,startMinutes:s,endMinutes:en,room:f.room.value.trim(),weekPattern:f.weekPattern.value,notes:f.notes.value.trim(),notificationEnabled:n>0,notificationMinutes:n};
+  const clash=D.events.find(x=>x.id!==e.id&&x.weekday===e.weekday&&x.startMinutes<e.endMinutes&&e.startMinutes<x.endMinutes&&(x.weekPattern==='every'||e.weekPattern==='every'||x.weekPattern===e.weekPattern));
+  if(clash&&!confirm('Se suprapune cu „'+clash.subject+'” ('+hm(clash.startMinutes)+'–'+hm(clash.endMinutes)+'). Salvezi oricum?')){ev.preventDefault();return;}
+  D.events=editing?D.events.map(x=>x.id===e.id?e:x):[...D.events,e];dirty=true;render();status('Modificări nesalvate. Apasă Salvează pe telefon.','');});
+$('#del').onclick=()=>{if(!editing||!confirm('Ștergi „'+editing.subject+'”?'))return;D.events=D.events.filter(x=>x.id!==editing.id);$('#dlg').close();dirty=true;render();status('Modificări nesalvate. Apasă Salvează pe telefon.','');};
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-id],[data-hdel]');if(!t)return;if(t.dataset.id)openEv(D.events.find(x=>x.id===t.dataset.id));else{D.semester.holidayPeriods.splice(+t.dataset.hdel,1);dirty=true;render();}});
+$('#hAdd').onclick=()=>{const n=$('#hName').value.trim()||'Zi liberă',a=$('#hFrom').value,b=$('#hTo').value||a;if(!a)return;readSem();D.semester.holidayPeriods.push({id:uid(),name:n,startDate:toIso(a),endDate:toIso(b)});$('#hName').value='';$('#hFrom').value='';$('#hTo').value='';dirty=true;render();};
+['#sStart','#sEnd','#sOdd','#sNot'].forEach(s=>$(s).addEventListener('change',()=>{readSem();dirty=true;}));
+$('#add').onclick=()=>openEv(null);$('#save').onclick=save;$('#load').onclick=load;
+$('#gen').onclick=()=>{const A='abcdefghjkmnpqrstuvwxyz23456789',r=new Uint32Array(20);crypto.getRandomValues(r);let s='';r.forEach((v,i)=>{s+=A[v%A.length];if(i%5===4&&i<19)s+='-';});$('#key').value=s;status('Cheie nouă generată. Noteaz-o, apoi apasă Încarcă orarul.','ok');};
+$('#imp').onclick=()=>{try{const j=JSON.parse($('#json').value);const d=j.events?j:{events:j};if(!Array.isArray(d.events))throw 0;D.events=d.events.map(e=>Object.assign({id:uid(),specialization:'',studyYear:'',activityType:'course',room:'',weekPattern:'every',notes:'',notificationEnabled:true,notificationMinutes:10},e));if(d.semester)D.semester=Object.assign(D.semester,d.semester);D.semester.holidayPeriods=D.semester.holidayPeriods||[];dirty=true;render();status('Importat: '+D.events.length+' activități. Verifică și apasă Salvează pe telefon.','ok');}catch(e){status('Textul nu e un orar JSON valid.','bad');}};
+$('#exp').onclick=()=>{readSem();$('#json').value=JSON.stringify(D,null,1);};
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
+window.msImport=json=>{$('#json').value=typeof json==='string'?json:JSON.stringify(json);$('#imp').click();};
+const k=(location.hash.match(/k=([\w-]+)/)||[])[1]||store.get('ms-key');if(k){$('#key').value=k;load();}
+})();
+</script>
+</body>
+</html>
