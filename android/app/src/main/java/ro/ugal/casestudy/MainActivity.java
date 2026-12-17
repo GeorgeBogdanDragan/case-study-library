@@ -97,6 +97,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void bioUnlock() { runOnUiThread(MainActivity.this::bioDecrypt); }
 
+        /** Butonul „Verifică actualizări” din bibliotecă: caută acum cazuri noi și o versiune nouă a aplicației. */
+        @JavascriptInterface
+        public void checkUpdates() { runOnUiThread(() -> { checkForUpdate(); lastAppCheck = 0; checkForAppUpdate(true); }); }
+
+        /** Versiunea aplicației instalate, afișată lângă buton. */
+        @JavascriptInterface
+        public String appVersion() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
+        }
+
         /** Copiere în clipboard (în aplicație, browserul intern nu are acces direct). */
         @JavascriptInterface
         public boolean copy(String text) {
@@ -235,9 +245,11 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return Long.MAX_VALUE; }
     }
 
-    private void checkForAppUpdate() {
+    private void checkForAppUpdate() { checkForAppUpdate(false); }
+
+    private void checkForAppUpdate(boolean manual) {
         long now = System.currentTimeMillis();
-        if (now - lastAppCheck < 6 * 3600 * 1000L || appDialogOpen) return;
+        if ((!manual && now - lastAppCheck < 6 * 3600 * 1000L) || appDialogOpen) return;
         lastAppCheck = now;
         final String url = getString(R.string.app_update_url).trim();
         if (url.isEmpty()) return;
@@ -245,13 +257,18 @@ public class MainActivity extends Activity {
             try {
                 JSONObject v = new JSONObject(new String(get(url + "?t=" + now), StandardCharsets.UTF_8));
                 long code = v.getLong("versionCode");
-                if (code <= installedCode()) return;
-                if (prefs.getLong("skipApp", 0) == code) return;
+                if (code <= installedCode()) {
+                    if (manual) runOnUiThread(() -> Toast.makeText(this, "Ai deja ultima versiune a aplicației. Cazurile noi se descarcă singure.", Toast.LENGTH_LONG).show());
+                    return;
+                }
+                if (!manual && prefs.getLong("skipApp", 0) == code) return;
                 String apk = v.getString("url");
                 String name = v.optString("versionName", "");
                 String notes = v.optString("notes", "");
                 runOnUiThread(() -> askAppUpdate(code, name, notes, apk));
-            } catch (Exception ignored) { } // fără internet: încercăm data viitoare
+            } catch (Exception e) {
+                if (manual) runOnUiThread(() -> Toast.makeText(this, "Nu am putut verifica: tableta nu e conectată la internet.", Toast.LENGTH_LONG).show());
+            } // fără internet: încercăm data viitoare
         }).start();
     }
 
